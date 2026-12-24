@@ -1,8 +1,10 @@
-# MTProtoLive
+# MTProtoLive (Mtprotolive) — Live Telegram MTProto Proxy List · ام‌تی‌پروتو لایو
 
-پایگاه پروکسی‌های MTProto تلگرام — با بررسی زنده و مرتب‌سازی بر اساس پینگ.
+**MTProtoLive (Mtprotolive) — Live Telegram MTProto Proxy List**
 
-🌐 **مشاهده سایت:** https://saeedbzdev.github.io/Mtprotolive/
+**ام‌تی‌پروتو لایو (MTProtoLive) — پایگاه پروکسی‌های MTProto تلگرام:** پایگاه پروکسی‌های MTProto تلگرام — با بررسی زنده و مرتب‌سازی بر اساس پینگ.
+
+🌐 **مشاهده سایت:** [saeedbzdev.github.io/Mtprotolive](https://saeedbzdev.github.io/Mtprotolive/) · [saeedbzdev.cv/mtprotolive](https://saeedbzdev.cv/mtprotolive/) · [سایت برنامه‌ها](https://saeedbzdev.github.io/)
 
 ## چی کار می‌کنه؟
 
