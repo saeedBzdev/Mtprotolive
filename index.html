@@ -1,0 +1,1964 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTProtoLive | پروکسی‌های MTProto زنده</title>
+<meta name="description" content="پروکسی‌های MTProto تلگرام با بررسی زنده و مرتب‌سازی بر اساس پینگ">
+<script>
+/* Theme + language before paint. Default theme: dark (night). Default language: fa. */
+try {
+  var _t = localStorage.getItem('mtprotolive-theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', _t);
+  var _l = localStorage.getItem('mtprotolive-lang') || 'fa';
+  document.documentElement.setAttribute('lang', _l);
+  document.documentElement.setAttribute('dir', _l === 'en' ? 'ltr' : 'rtl');
+} catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f3f5fb;
+    --text: #1e2433;
+    --muted: #64748b;
+    --glass: rgba(255,255,255,.55);
+    --glass-strong: rgba(255,255,255,.72);
+    --glass-border: rgba(255,255,255,.65);
+    --glass-hi: rgba(255,255,255,.75);
+    --input: rgba(255,255,255,.5);
+    --shadow: rgba(30,41,59,.10);
+    --shadow-lg: rgba(30,41,59,.16);
+    --blob-o: .55;
+  }
+  html[data-theme="dark"] {
+    --bg: #070b16;
+    --text: #eef1f8;
+    --muted: #93a0b8;
+    --glass: rgba(255,255,255,.06);
+    --glass-strong: rgba(255,255,255,.09);
+    --glass-border: rgba(255,255,255,.14);
+    --glass-hi: rgba(255,255,255,.16);
+    --input: rgba(255,255,255,.07);
+    --shadow: rgba(0,0,0,.45);
+    --shadow-lg: rgba(0,0,0,.6);
+    --blob-o: .35;
+  }
+  body {
+    font-family: 'Vazirmatn', system-ui, sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    background: var(--bg);
+    overflow-x: hidden;
+    transition: background .35s, color .35s;
+  }
+  /* Floating colour blobs */
+  .blob { position: fixed; border-radius: 50%; filter: blur(70px); opacity: var(--blob-o); z-index: 0; pointer-events: none; transition: opacity .35s; }
+  .blob.b1 { width: 420px; height: 420px; background: #c7d2fe; top: -120px; right: -80px; animation: drift 16s ease-in-out infinite alternate; }
+  .blob.b2 { width: 360px; height: 360px; background: #a5f3fc; bottom: -100px; left: -60px; animation: drift 20s ease-in-out infinite alternate-reverse; }
+  .blob.b3 { width: 280px; height: 280px; background: #fbcfe8; top: 38%; left: 32%; animation: drift 24s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translate(0,0) scale(1); } to { transform: translate(40px,30px) scale(1.12); } }
+
+  /* Liquid glass base */
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-hi), 0 8px 24px var(--shadow);
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 1060px; margin: 0 auto; padding: 18px 16px 60px; }
+
+  /* Top bar: theme toggle + language switcher, separate from the menu */
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .theme-toggle {
+    position: relative; width: 46px; height: 46px; border-radius: 50%;
+    cursor: pointer; overflow: hidden; flex: none;
+    border: 1px solid var(--glass-border);
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
+    box-shadow: inset 0 1px 0 var(--glass-hi), 0 6px 18px var(--shadow);
+    transition: transform .2s;
+  }
+  .theme-toggle:hover { transform: scale(1.07); }
+  .theme-toggle span {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; transition: transform .55s cubic-bezier(.34,1.56,.64,1), opacity .3s;
+  }
+  html[data-theme="light"] .theme-toggle .moon { transform: translateY(130%) rotate(100deg); opacity: 0; }
+  html[data-theme="light"] .theme-toggle .sun { transform: none; opacity: 1; }
+  html[data-theme="dark"] .theme-toggle .sun { transform: translateY(-130%) rotate(-100deg); opacity: 0; }
+  html[data-theme="dark"] .theme-toggle .moon { transform: none; opacity: 1; }
+
+  .lang-switch {
+    display: flex; gap: 2px; border-radius: 999px; padding: 4px;
+  }
+  .lang-switch button {
+    background: transparent; border: none; color: var(--muted);
+    font-family: inherit; font-size: 13px; font-weight: 700;
+    padding: 7px 13px; border-radius: 999px; cursor: pointer; transition: .18s;
+  }
+  .lang-switch button:hover { color: var(--text); }
+  .lang-switch button.active {
+    background: linear-gradient(135deg, rgba(124,58,237,.9), rgba(219,39,119,.9));
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 3px 10px rgba(124,58,237,.35);
+  }
+
+  header { text-align: center; margin-bottom: 8px; animation: fadeDown .6s ease both; }
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700; color: #059669;
+  }
+  html[data-theme="dark"] .live-pill { color: #6ee7b7; }
+  .live-pill i { width: 9px; height: 9px; border-radius: 50%; background: #10b981; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.45); } 70% { box-shadow: 0 0 0 9px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+  h1 {
+    font-size: 42px; font-weight: 900; margin-top: 14px; letter-spacing: .5px;
+    background: linear-gradient(90deg, #7c3aed, #db2777, #0891b2, #7c3aed);
+    background-size: 250% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: slideGrad 7s linear infinite;
+  }
+  @keyframes slideGrad { to { background-position: 250% 0; } }
+  header p { color: var(--muted); margin-top: 8px; font-size: 15px; }
+
+  .stats { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+  .stat { border-radius: 20px; padding: 12px 22px; text-align: center; min-width: 110px; }
+  .stat b { display: block; font-size: 26px; font-weight: 900; }
+  .stat b.green { color: #059669; }
+  html[data-theme="dark"] .stat b.green { color: #34d399; }
+  .stat span { font-size: 12.5px; color: var(--muted); }
+  .updated { text-align: center; color: var(--muted); font-size: 13px; margin-top: 14px; }
+  .next-scan { text-align: center; color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .next-scan b { color: var(--text); font-weight: 800; }
+
+  .fastest {
+    position: relative; border-radius: 22px; padding: 18px 18px 16px; margin: 22px 0 4px; overflow: hidden;
+  }
+  .fastest::before {
+    content: ""; position: absolute; top: 0; right: 0; left: 0; height: 5px;
+    background: linear-gradient(90deg, #7c3aed, #db2777, #0891b2, #7c3aed);
+    background-size: 200% 100%; animation: slideGrad 5s linear infinite;
+  }
+  .fastest-label { font-size: 13.5px; font-weight: 800; color: #db2777; display: flex; align-items: center; gap: 6px; }
+  html[data-theme="dark"] .fastest-label { color: #f472b6; }
+  .fastest .server { font-size: 17px; margin-top: 10px; }
+
+  .toolbar {
+    position: sticky; top: 10px; z-index: 10;
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    margin: 24px 0 18px; padding: 12px; border-radius: 22px;
+  }
+  .search {
+    flex: 1 1 200px; background: var(--input);
+    -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+    border: 1px solid var(--glass-border); border-radius: 16px;
+    padding: 11px 14px; color: var(--text);
+    font-family: inherit; font-size: 14px; outline: none; transition: .15s;
+    box-shadow: inset 0 1px 0 var(--glass-hi);
+  }
+  .search:focus { border-color: #8b5cf6; background: var(--glass-strong); }
+  .search::placeholder { color: var(--muted); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    background: var(--input);
+    -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+    border: 1px solid var(--glass-border); color: var(--muted);
+    border-radius: 999px; padding: 9px 15px; font-family: inherit; font-size: 13px;
+    cursor: pointer; transition: .18s; font-weight: 500;
+    box-shadow: inset 0 1px 0 var(--glass-hi);
+  }
+  .chip:hover { color: var(--text); transform: translateY(-1px); }
+  .chip.active {
+    background: linear-gradient(90deg, rgba(124,58,237,.85), rgba(219,39,119,.85));
+    -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+    color: #fff; font-weight: 700; border-color: rgba(255,255,255,.4);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 4px 14px rgba(124,58,237,.35);
+  }
+  .btn-glass {
+    display: inline-flex; align-items: center; gap: 7px; text-decoration: none;
+    border-radius: 999px; padding: 10px 18px; font-size: 14px; font-weight: 800;
+    font-family: inherit; cursor: pointer; white-space: nowrap; transition: .18s;
+    color: #fff; border: 1px solid rgba(255,255,255,.45);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -8px 16px rgba(255,255,255,.12), 0 6px 18px var(--shadow);
+    -webkit-backdrop-filter: blur(16px) saturate(1.8); backdrop-filter: blur(16px) saturate(1.8);
+  }
+  .btn-glass:hover { transform: translateY(-1px); filter: brightness(1.1); }
+  .btn-refresh { background: linear-gradient(135deg, rgba(8,145,178,.85), rgba(37,99,235,.85)); }
+  .btn-refresh .ic { display: inline-block; transition: transform .5s; font-size: 16px; }
+  .btn-refresh:hover .ic { transform: rotate(180deg); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card {
+    position: relative; border-radius: 22px;
+    padding: 18px 16px 16px; overflow: hidden;
+    transition: transform .18s, box-shadow .18s;
+    animation: rise .45s ease both; animation-delay: calc(var(--i, 0) * 28ms);
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .card:hover { transform: translateY(-4px); box-shadow: inset 0 1px 0 var(--glass-hi), 0 14px 30px var(--shadow-lg); }
+  .card::before {
+    content: ""; position: absolute; top: 0; right: 0; left: 0; height: 4px;
+    background: linear-gradient(90deg, #10b981, #34d399);
+  }
+  .card.off { opacity: .6; }
+  .card.off::before { background: linear-gradient(90deg, #94a3b8, #cbd5e1); }
+  .server { font-family: ui-monospace, monospace; font-size: 14.5px; direction: ltr; text-align: right; word-break: break-all; font-weight: 700; }
+  html[dir="ltr"] .server { text-align: left; }
+  .port { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .badge { font-size: 12px; font-weight: 700; padding: 4px 11px; border-radius: 999px; white-space: nowrap; }
+  .lat-good { background: rgba(16,185,129,.16); color: #047857; }
+  .lat-mid  { background: rgba(245,158,11,.16); color: #b45309; }
+  .lat-slow { background: rgba(249,115,22,.16); color: #c2410c; }
+  .lat-off  { background: rgba(100,116,139,.16); color: var(--muted); }
+  html[data-theme="dark"] .lat-good { color: #6ee7b7; }
+  html[data-theme="dark"] .lat-mid { color: #fcd34d; }
+  html[data-theme="dark"] .lat-slow { color: #fdba74; }
+  .type-tls    { background: rgba(14,165,233,.14); color: #0369a1; }
+  .country-badge { background: rgba(100,116,139,.14); color: var(--text); }
+  .type-secure { background: rgba(139,92,246,.14); color: #6d28d9; }
+  .type-std    { background: rgba(100,116,139,.14); color: var(--muted); }
+  html[data-theme="dark"] .type-tls { color: #7dd3fc; }
+  html[data-theme="dark"] .type-secure { color: #c4b5fd; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; margin-top: 12px; }
+  .status i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .status.on { color: #059669; } .status.on i { background: #10b981; animation: pulse 1.6s infinite; }
+  html[data-theme="dark"] .status.on { color: #34d399; }
+  .status.off { color: var(--muted); } .status.off i { background: #cbd5e1; }
+  .source { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .source b { color: #7c3aed; font-weight: 700; }
+  html[data-theme="dark"] .source b { color: #a78bfa; }
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .btn {
+    flex: 1; text-align: center; text-decoration: none; font-family: inherit; cursor: pointer;
+    border-radius: 16px; padding: 11px 8px; font-size: 13.5px; font-weight: 700; border: none; transition: .15s;
+  }
+  .btn-connect {
+    background: linear-gradient(135deg, rgba(124,58,237,.9), rgba(219,39,119,.9)); color: #fff;
+    border: 1px solid rgba(255,255,255,.4);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 4px 14px rgba(124,58,237,.3);
+  }
+  .btn-connect:hover { filter: brightness(1.1); }
+  .btn-copy {
+    background: var(--input); color: var(--text);
+    border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+    box-shadow: inset 0 1px 0 var(--glass-hi);
+  }
+  .btn-copy:hover { background: var(--glass-strong); }
+  .more-wrap { text-align: center; margin-top: 28px; }
+  .counter { color: var(--muted); font-size: 13.5px; margin-bottom: 12px; }
+  .btn-more {
+    background: linear-gradient(135deg, rgba(124,58,237,.9), rgba(8,145,178,.9)); color: #fff; border: 1px solid rgba(255,255,255,.4);
+    font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+    border-radius: 999px; padding: 13px 36px; transition: .15s;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px rgba(124,58,237,.35);
+  }
+  .btn-more:hover { transform: translateY(-1px); filter: brightness(1.07); }
+  .btn-more:disabled { opacity: .4; cursor: default; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; font-size: 15px; display: none; }
+  @media (max-width: 560px) {
+    h1 { font-size: 32px; }
+    .grid { grid-template-columns: 1fr; }
+    .toolbar { top: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<div class="wrap">
+  <div class="topbar">
+    <div class="lang-switch glass" id="langSwitch">
+      <button data-lang="fa" class="active">فارسی</button>
+      <button data-lang="en">English</button>
+      <button data-lang="ar">العربية</button>
+    </div>
+    <button class="theme-toggle" id="themeBtn" type="button" aria-label="theme">
+      <span class="sun">☀️</span><span class="moon">🌙</span>
+    </button>
+  </div>
+
+  <header>
+    <div class="live-pill glass"><i></i><span data-i18n="live">زنده — در حال پایش</span></div>
+    <h1>MTProtoLive</h1>
+    <p data-i18n="subtitle">پروکسی‌های MTProto تلگرام — با بررسی زنده، مرتب‌شده بر اساس پینگ</p>
+    <div class="stats">
+      <div class="stat glass"><b class="green" data-num="66">۶۶</b><span data-i18n="online">آنلاین</span></div>
+      <div class="stat glass"><b data-num="76">۷۶</b><span data-i18n="total">کل پروکسی‌ها</span></div>
+      <div class="stat glass"><b data-num="87" data-pct="1">۸۷٪</b><span data-i18n="healthy">سالم</span></div>
+    </div>
+    <div class="updated"><span data-i18n="updated">آخرین بررسی:</span> <span id="updated" data-ts="1798900700">…</span></div>
+    <div class="next-scan"><span data-i18n="next_scan">اسکن بعدی تا</span> <b id="nextScan">…</b></div>
+  </header>
+
+    <div class="fastest glass">
+    <div class="fastest-label">⚡ <span data-i18n="fastest">سریع‌ترین پروکسی</span></div>
+    <div class="server">valenki.kemerovo.online</div>
+    <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+    <div class="badges">
+      <span class="badge lat-good">⚡ <span data-num="76">۷۶</span> ms</span>
+      <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+          </div>
+    <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+    <div class="source"><span data-i18n="source">منبع</span>: <b>@webproxy</b></div>
+    <div class="actions">
+      <a class="btn btn-connect" href="tg://proxy?server=valenki.kemerovo.online&amp;port=443&amp;secret=eed80703ad02e82988a4b6b4d437fe2c9c76616c656e6b692e6b656d65726f766f2e6f6e6c696e65" data-i18n="connect">اتصال در تلگرام</a>
+      <button class="btn btn-copy" data-copy="tg://proxy?server=valenki.kemerovo.online&amp;port=443&amp;secret=eed80703ad02e82988a4b6b4d437fe2c9c76616c656e6b692e6b656d65726f766f2e6f6e6c696e65" data-i18n="copy">کپی لینک</button>
+    </div>
+  </div>
+  
+  <div class="toolbar glass">
+    <input class="search" id="search" type="search" data-i18n-ph="search_ph" placeholder="جستجو در سرور… (مثال: 149.154)">
+    <div class="chips" id="statusChips">
+      <button class="chip active" data-status="all" data-i18n="all">همه</button>
+      <button class="chip" data-status="Online" data-i18n="online">آنلاین</button>
+      <button class="chip" data-status="Offline" data-i18n="offline">آفلاین</button>
+    </div>
+    <div class="chips" id="typeChips">
+      <button class="chip active" data-type="all" data-i18n="all_types">همه نوع‌ها</button>
+      <button class="chip" data-type="MTProto TLS">TLS</button>
+      <button class="chip" data-type="MTProto Secure">Secure</button>
+      <button class="chip" data-type="MTProto" data-i18n="standard">معمولی</button>
+    </div>
+    <a class="btn-glass btn-refresh" href="https://github.com/Saeedbz9/MTProtoLive/actions/workflows/extract_proxies.yml" target="_blank" rel="noopener"><span class="ic">↻</span> <span data-i18n="refresh">بررسی مجدد</span></a>
+  </div>
+
+  <div class="grid" id="grid">
+        <article class="card glass" style="--i:0"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="valenki.kemerovo.online">
+      <div class="server">valenki.kemerovo.online</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-good">⚡ <span data-num="76">۷۶</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@webproxy</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=valenki.kemerovo.online&amp;port=443&amp;secret=eed80703ad02e82988a4b6b4d437fe2c9c76616c656e6b692e6b656d65726f766f2e6f6e6c696e65" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=valenki.kemerovo.online&amp;port=443&amp;secret=eed80703ad02e82988a4b6b4d437fe2c9c76616c656e6b692e6b656d65726f766f2e6f6e6c696e65" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:1"
+      data-status="Online"
+      data-type="MTProto"
+      data-country=" "
+      data-server="62.60.190.252.suser.ir">
+      <div class="server">62.60.190.252.suser.ir</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8880">۸۸۸۰</span></div>
+      <div class="badges">
+                <span class="badge lat-good">⚡ <span data-num="90">۹۰</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.190.252.suser.ir&amp;port=8880&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.190.252.suser.ir&amp;port=8880&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:2"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="lanternloaf.com">
+      <div class="server">laNtErnloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-good">⚡ <span data-num="99">۹۹</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=laNtErnloaf.com&amp;port=8443&amp;secret=ee160efd4fb33c72fbdf28d6daa6695c176c616e7465726e6c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=laNtErnloaf.com&amp;port=8443&amp;secret=ee160efd4fb33c72fbdf28d6daa6695c176c616e7465726e6c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:3"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="orchard.quincebarn.com">
+      <div class="server">ORchard.quincebarn.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-good">⚡ <span data-num="99">۹۹</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=ORchard.quincebarn.com&amp;port=8443&amp;secret=eec7a59abbe346adaaf65a49bf5bfb37166f7263686172642e7175696e63656261726e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=ORchard.quincebarn.com&amp;port=8443&amp;secret=eec7a59abbe346adaaf65a49bf5bfb37166f7263686172642e7175696e63656261726e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:4"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="crust.lanternloaf.com">
+      <div class="server">cRust.lanternloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-good">⚡ <span data-num="99">۹۹</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=cRust.lanternloaf.com&amp;port=8443&amp;secret=eec7a59abbe346adaaf65a49bf5bfb371663727573742e6c616e7465726e6c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=cRust.lanternloaf.com&amp;port=8443&amp;secret=eec7a59abbe346adaaf65a49bf5bfb371663727573742e6c616e7465726e6c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:5"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="redflag.yazaebalsyadelatproxy.uk">
+      <div class="server">redflag.yazaebalsyadelatproxy.uk</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-good">⚡ <span data-num="99">۹۹</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@NetAccount</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=redflag.yazaebalsyadelatproxy.uk&amp;port=443&amp;secret=ee69e899d89ec68e220ca177557322b27f726564666c61672e79617a616562616c73796164656c617470726f78792e6363" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=redflag.yazaebalsyadelatproxy.uk&amp;port=443&amp;secret=ee69e899d89ec68e220ca177557322b27f726564666c61672e79617a616562616c73796164656c617470726f78792e6363" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:6"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="quincebarn.com">
+      <div class="server">quincebArN.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-good">⚡ <span data-num="110">۱۱۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=quincebArN.com&amp;port=8443&amp;secret=ee160efd4fb33c72fbdf28d6daa6695c177175696e63656261726e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=quincebArN.com&amp;port=8443&amp;secret=ee160efd4fb33c72fbdf28d6daa6695c177175696e63656261726e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:7"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="jams.quincebarn.com">
+      <div class="server">Jams.quincebarn.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-good">⚡ <span data-num="144">۱۴۴</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=Jams.quincebarn.com&amp;port=8443&amp;secret=eed0cc2f37c330e86da77b5e4b7476e4a66a616d732e7175696e63656261726e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=Jams.quincebarn.com&amp;port=8443&amp;secret=eed0cc2f37c330e86da77b5e4b7476e4a66a616d732e7175696e63656261726e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:8"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="orchardloaf.com">
+      <div class="server">orchardlOaF.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="150">۱۵۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=orchardlOaF.com&amp;port=8443&amp;secret=ee1df370b71398515601eb5c8c94805b006f7263686172646c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=orchardlOaF.com&amp;port=8443&amp;secret=ee1df370b71398515601eb5c8c94805b006f7263686172646c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:9"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="harborkiln.com">
+      <div class="server">hArborKiln.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="161">۱۶۱</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=hArborKiln.com&amp;port=8443&amp;secret=ee1df370b71398515601eb5c8c94805b00686172626f726b696c6e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=hArborKiln.com&amp;port=8443&amp;secret=ee1df370b71398515601eb5c8c94805b00686172626f726b696c6e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:10"
+      data-status="Online"
+      data-type="MTProto"
+      data-country=" "
+      data-server="62.60.190.253.suser.ir">
+      <div class="server">62.60.190.253.suser.ir</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="167">۱۶۷</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.190.253.suser.ir&amp;port=443&amp;secret=00000000000000000000000000000000" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.190.253.suser.ir&amp;port=443&amp;secret=00000000000000000000000000000000" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:11"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="iran ir"
+      data-server="62.60.190.254">
+      <div class="server">62.60.190.254</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="167">۱۶۷</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.190.254&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.190.254&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:12"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="iran ir"
+      data-server="62.60.190.102">
+      <div class="server">62.60.190.102</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="2020">۲۰۲۰</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="167">۱۶۷</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.190.102&amp;port=2020&amp;secret=00000000000000000000000000000000" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.190.102&amp;port=2020&amp;secret=00000000000000000000000000000000" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:13"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="rudmoain.co.uk.">
+      <div class="server">Rudmoain.co.uk.</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="203">۲۰۳</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=Rudmoain.co.uk.&amp;port=443&amp;secret=eef0eeb0bd9adc4fd4a93994ee3b2a216b63646e2e79656b74616e65742e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=Rudmoain.co.uk.&amp;port=443&amp;secret=eef0eeb0bd9adc4fd4a93994ee3b2a216b63646e2e79656b74616e65742e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:14"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="cafe.orchardloaf.com">
+      <div class="server">cafE.orchardloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="214">۲۱۴</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=cafE.orchardloaf.com&amp;port=8443&amp;secret=eeff932a6d4b88f2c8ade50f9004ff6686636166652e6f7263686172646c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=cafE.orchardloaf.com&amp;port=8443&amp;secret=eeff932a6d4b88f2c8ade50f9004ff6686636166652e6f7263686172646c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:15"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="gallery.harborkiln.com">
+      <div class="server">GallEry.harborkiln.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="251">۲۵۱</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=GallEry.harborkiln.com&amp;port=8443&amp;secret=eeff932a6d4b88f2c8ade50f9004ff668667616c6c6572792e686172626f726b696c6e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=GallEry.harborkiln.com&amp;port=8443&amp;secret=eeff932a6d4b88f2c8ade50f9004ff668667616c6c6572792e686172626f726b696c6e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:16"
+      data-status="Online"
+      data-type="MTProto"
+      data-country=" "
+      data-server="62.60.190.253.suser.ir">
+      <div class="server">62.60.190.253.suser.ir</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="2020">۲۰۲۰</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="258">۲۵۸</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.190.253.suser.ir&amp;port=2020&amp;secret=00000000000000000000000000000000" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.190.253.suser.ir&amp;port=2020&amp;secret=00000000000000000000000000000000" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:17"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="iran ir"
+      data-server="62.60.190.103">
+      <div class="server">62.60.190.103</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="2020">۲۰۲۰</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="258">۲۵۸</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.190.103&amp;port=2020&amp;secret=00000000000000000000000000000000" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.190.103&amp;port=2020&amp;secret=00000000000000000000000000000000" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:18"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="iran ir"
+      data-server="62.60.190.105">
+      <div class="server">62.60.190.105</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="2020">۲۰۲۰</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="258">۲۵۸</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.190.105&amp;port=2020&amp;secret=00000000000000000000000000000000" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.190.105&amp;port=2020&amp;secret=00000000000000000000000000000000" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:19"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="orchard.quincebarn.com">
+      <div class="server">oRcharD.quincebarn.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="297">۲۹۷</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=oRcharD.quincebarn.com&amp;port=8443&amp;secret=eed773a1b6f498fd0c0580f433f9d1e1486f7263686172642e7175696e63656261726e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=oRcharD.quincebarn.com&amp;port=8443&amp;secret=eed773a1b6f498fd0c0580f433f9d1e1486f7263686172642e7175696e63656261726e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:20"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="buns.lanternloaf.com">
+      <div class="server">buNs.lanternloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="331">۳۳۱</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=buNs.lanternloaf.com&amp;port=8443&amp;secret=eed773a1b6f498fd0c0580f433f9d1e14862756e732e6c616e7465726e6c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=buNs.lanternloaf.com&amp;port=8443&amp;secret=eed773a1b6f498fd0c0580f433f9d1e14862756e732e6c616e7465726e6c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:21"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="kitty.murka.fun">
+      <div class="server">kitty.murka.fun</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-mid">⚡ <span data-num="341">۳۴۱</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=kitty.murka.fun&amp;port=443&amp;secret=eed80703ad02e82988a4b6b4d437fe2c9c76616c656e6b692e6b656d65726f766f2e6f6e6c696e65" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=kitty.murka.fun&amp;port=443&amp;secret=eed80703ad02e82988a4b6b4d437fe2c9c76616c656e6b692e6b656d65726f766f2e6f6e6c696e65" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:22"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="orchardloaf.com">
+      <div class="server">orcharDloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="381">۳۸۱</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=orcharDloaf.com&amp;port=8443&amp;secret=ee818f400a1c2baf3ebc491c4a8fdd0b356f7263686172646c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=orcharDloaf.com&amp;port=8443&amp;secret=ee818f400a1c2baf3ebc491c4a8fdd0b356f7263686172646c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:23"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="kvas.kemerovo.online">
+      <div class="server">kvas.kemerovo.online</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="430">۴۳۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@webproxy</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=kvas.kemerovo.online&amp;port=8443&amp;secret=ee888877776666555544443333222211117474322e6d79726b612e6469676974616c" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=kvas.kemerovo.online&amp;port=8443&amp;secret=ee888877776666555544443333222211117474322e6d79726b612e6469676974616c" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:24"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="iran ir"
+      data-server="62.60.184.176">
+      <div class="server">62.60.184.176</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8880">۸۸۸۰</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="430">۴۳۰</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.184.176&amp;port=8880&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.184.176&amp;port=8880&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:25"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="iran ir"
+      data-server="62.60.190.253">
+      <div class="server">62.60.190.253</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="430">۴۳۰</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@proxymtprotoir</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=62.60.190.253&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=62.60.190.253&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:26"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="harborkiln.com">
+      <div class="server">HarboRkiln.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="436">۴۳۶</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=HarboRkiln.com&amp;port=8443&amp;secret=ee818f400a1c2baf3ebc491c4a8fdd0b35686172626f726b696c6e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=HarboRkiln.com&amp;port=8443&amp;secret=ee818f400a1c2baf3ebc491c4a8fdd0b35686172626f726b696c6e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:27"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="awd.subaru-volga.com">
+      <div class="server">awd.subaru-volga.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="452">۴۵۲</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@webproxy</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=awd.subaru-volga.com&amp;port=443&amp;secret=ee54701e1686de96a44721501a7bee9e4c6c796e657474652e6d79726b612e6469676974616c" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=awd.subaru-volga.com&amp;port=443&amp;secret=ee54701e1686de96a44721501a7bee9e4c6c796e657474652e6d79726b612e6469676974616c" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:28"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="4x4.subaru-volga.com">
+      <div class="server">4x4.subaru-volga.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="478">۴۷۸</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=4x4.subaru-volga.com&amp;port=443&amp;secret=ee54701e1686de96a44721501a7bee9e4c6c796e657474652e6d79726b612e6469676974616c" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=4x4.subaru-volga.com&amp;port=443&amp;secret=ee54701e1686de96a44721501a7bee9e4c6c796e657474652e6d79726b612e6469676974616c" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:29"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="parts.kemerovo.online">
+      <div class="server">parts.kemerovo.online</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="486">۴۸۶</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=parts.kemerovo.online&amp;port=443&amp;secret=ee1111222233334444555566667777888874342e6d79726b612e6469676974616c" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=parts.kemerovo.online&amp;port=443&amp;secret=ee1111222233334444555566667777888874342e6d79726b612e6469676974616c" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:30"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="chak-chak.kemerovo.online">
+      <div class="server">chak-chak.kemerovo.online</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="495">۴۹۵</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@webproxy</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=chak-chak.kemerovo.online&amp;port=443&amp;secret=ee111122223333848e2acc2b5f07f9e7e6626f67617479722e6b656d65726f766f2e6f6e6c696e65" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=chak-chak.kemerovo.online&amp;port=443&amp;secret=ee111122223333848e2acc2b5f07f9e7e6626f67617479722e6b656d65726f766f2e6f6e6c696e65" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:31"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="hel-hi.co.uk.">
+      <div class="server">Hel-hi.co.uk.</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="509">۵۰۹</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=Hel-hi.co.uk.&amp;port=443&amp;secret=eef0eeb0bd9adc4fd4a93994ee3b2a216b63646e2e79656b74616e65742e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=Hel-hi.co.uk.&amp;port=443&amp;secret=eef0eeb0bd9adc4fd4a93994ee3b2a216b63646e2e79656b74616e65742e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:32"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="speed-speed.co.uk.">
+      <div class="server">Speed-speed.co.uk.</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="522">۵۲۲</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TProxyRU</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=Speed-speed.co.uk.&amp;port=443&amp;secret=eef0eeb0bd9adc4fd4a93994ee3b2a216b63646e2e79656b74616e65742e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=Speed-speed.co.uk.&amp;port=443&amp;secret=eef0eeb0bd9adc4fd4a93994ee3b2a216b63646e2e79656b74616e65742e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:33"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="lanternloaf.com">
+      <div class="server">lantErnloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="536">۵۳۶</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=lantErnloaf.com&amp;port=8443&amp;secret=ee42fe47b27cb87bff96aaa561e2cceab16c616e7465726e6c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=lantErnloaf.com&amp;port=8443&amp;secret=ee42fe47b27cb87bff96aaa561e2cceab16c616e7465726e6c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:34"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="quincebarn.com">
+      <div class="server">quinCebarn.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="580">۵۸۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=quinCebarn.com&amp;port=8443&amp;secret=ee42fe47b27cb87bff96aaa561e2cceab17175696e63656261726e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=quinCebarn.com&amp;port=8443&amp;secret=ee42fe47b27cb87bff96aaa561e2cceab17175696e63656261726e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:35"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="buns.lanternloaf.com">
+      <div class="server">bUNs.lanternloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="630">۶۳۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=bUNs.lanternloaf.com&amp;port=8443&amp;secret=eef302f0c05e3a91bb58933b21ee12b40062756e732e6c616e7465726e6c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=bUNs.lanternloaf.com&amp;port=8443&amp;secret=eef302f0c05e3a91bb58933b21ee12b40062756e732e6c616e7465726e6c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:36"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country="the netherlands nl"
+      data-server="79.137.196.223">
+      <div class="server">79.137.196.223</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="630">۶۳۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+                <span class="badge country-badge">🇳🇱 The Netherlands</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=79.137.196.223&amp;port=443&amp;secret=eeee525b778775d1c3b1e2beb8af08e2017777772e636c6f7564666c6172652e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=79.137.196.223&amp;port=443&amp;secret=eeee525b778775d1c3b1e2beb8af08e2017777772e636c6f7564666c6172652e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:37"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="jams.quincebarn.com">
+      <div class="server">JaMs.quincebarn.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="664">۶۶۴</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=JaMs.quincebarn.com&amp;port=8443&amp;secret=eef302f0c05e3a91bb58933b21ee12b4006a616d732e7175696e63656261726e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=JaMs.quincebarn.com&amp;port=8443&amp;secret=eef302f0c05e3a91bb58933b21ee12b4006a616d732e7175696e63656261726e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:38"
+      data-status="Online"
+      data-type="MTProto Secure"
+      data-country=" "
+      data-server="bo0ji.co.uk.">
+      <div class="server">bo0ji.co.uk.</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="687">۶۸۷</span> ms</span>
+                <span class="badge type-secure type-badge" data-type="MTProto Secure">Secure</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=bo0ji.co.uk.&amp;port=443&amp;secret=ddf0eeb0bd9adc4fd4a93994ee3b2a216b" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=bo0ji.co.uk.&amp;port=443&amp;secret=ddf0eeb0bd9adc4fd4a93994ee3b2a216b" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:39"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="tvoi.click">
+      <div class="server">tvoi.click</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="699">۶۹۹</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=tvoi.click&amp;port=443&amp;secret=eea83df4f3734cf67efb5ede2d0810360274766f692e636c69636b" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=tvoi.click&amp;port=443&amp;secret=eea83df4f3734cf67efb5ede2d0810360274766f692e636c69636b" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:40"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="vseti.lol">
+      <div class="server">vseti.lol</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="723">۷۲۳</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=vseti.lol&amp;port=443&amp;secret=ee2a2fde6145109dee685fb20442f2012376736574692e6c6f6c" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=vseti.lol&amp;port=443&amp;secret=ee2a2fde6145109dee685fb20442f2012376736574692e6c6f6c" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:41"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="bread.orchardloaf.com">
+      <div class="server">Bread.orchardloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="738">۷۳۸</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=Bread.orchardloaf.com&amp;port=8443&amp;secret=ee18a5e381d57a9a75330fa01c8f128e7c62726561642e6f7263686172646c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=Bread.orchardloaf.com&amp;port=8443&amp;secret=ee18a5e381d57a9a75330fa01c8f128e7c62726561642e6f7263686172646c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:42"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="studio.harborkiln.com">
+      <div class="server">StUdio.harborkiln.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="748">۷۴۸</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=StUdio.harborkiln.com&amp;port=8443&amp;secret=ee18a5e381d57a9a75330fa01c8f128e7c73747564696f2e686172626f726b696c6e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=StUdio.harborkiln.com&amp;port=8443&amp;secret=ee18a5e381d57a9a75330fa01c8f128e7c73747564696f2e686172626f726b696c6e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:43"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="novii-god.subaru-volga.com">
+      <div class="server">novii-god.subaru-volga.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="790">۷۹۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=novii-god.subaru-volga.com&amp;port=443&amp;secret=ee111122223333848e2acc2b5f07f9e7e6626f67617479722e6b656d65726f766f2e6f6e6c696e65" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=novii-god.subaru-volga.com&amp;port=443&amp;secret=ee111122223333848e2acc2b5f07f9e7e6626f67617479722e6b656d65726f766f2e6f6e6c696e65" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:44"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="barsik.subaru-volga.com">
+      <div class="server">barsik.subaru-volga.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="825">۸۲۵</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=barsik.subaru-volga.com&amp;port=443&amp;secret=ee04daa35f7150d1d16c43f270c26831086a61726b6f2e6d79726b612e6469676974616c" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=barsik.subaru-volga.com&amp;port=443&amp;secret=ee04daa35f7150d1d16c43f270c26831086a61726b6f2e6d79726b612e6469676974616c" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:45"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="bogatyr.kemerovo.online">
+      <div class="server">bogatyr.kemerovo.online</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="870">۸۷۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=bogatyr.kemerovo.online&amp;port=443&amp;secret=ee111122223333848e2acc2b5f07f9e7e6626f67617479722e6b656d65726f766f2e6f6e6c696e65" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=bogatyr.kemerovo.online&amp;port=443&amp;secret=ee111122223333848e2acc2b5f07f9e7e6626f67617479722e6b656d65726f766f2e6f6e6c696e65" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:46"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="ceramics.harborkiln.com">
+      <div class="server">ceramICs.harborkiln.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="892">۸۹۲</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=ceramICs.harborkiln.com&amp;port=8443&amp;secret=ee6f6979d83786d5c5f5ccb0a963396031636572616d6963732e686172626f726b696c6e2e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=ceramICs.harborkiln.com&amp;port=8443&amp;secret=ee6f6979d83786d5c5f5ccb0a963396031636572616d6963732e686172626f726b696c6e2e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:47"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="recipes.orchardloaf.com">
+      <div class="server">rEciPes.orchardloaf.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="940">۹۴۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=rEciPes.orchardloaf.com&amp;port=8443&amp;secret=ee6f6979d83786d5c5f5ccb0a963396031726563697065732e6f7263686172646c6f61662e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=rEciPes.orchardloaf.com&amp;port=8443&amp;secret=ee6f6979d83786d5c5f5ccb0a963396031726563697065732e6f7263686172646c6f61662e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:48"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="russia.knox-proxy.world">
+      <div class="server">russia.knox-proxy.world</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="4515">۴۵۱۵</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="985">۹۸۵</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=russia.knox-proxy.world&amp;port=4515&amp;secret=eee9a4f23b1d768c04a8d7f39120ca5b6e626973636f7474692e79656b74616e65742e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=russia.knox-proxy.world&amp;port=4515&amp;secret=eee9a4f23b1d768c04a8d7f39120ca5b6e626973636f7474692e79656b74616e65742e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:49"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="cakes.cedarbakes.com">
+      <div class="server">cakEs.cedarbakes.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1058">۱۰۵۸</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=cakEs.cedarbakes.com&amp;port=8443&amp;secret=eeaa8c7ab2ac862cce13aa9e71e5b95cb26f616b2e74617276656e6c6f6769632e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=cakEs.cedarbakes.com&amp;port=8443&amp;secret=eeaa8c7ab2ac862cce13aa9e71e5b95cb26f616b2e74617276656e6c6f6769632e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:50"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="delivery.tamarwood.com">
+      <div class="server">Delivery.tamarwood.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1067">۱۰۶۷</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=Delivery.tamarwood.com&amp;port=8443&amp;secret=eeaa8c7ab2ac862cce13aa9e71e5b95cb2616c646572706174682e6272656e6b746563682e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=Delivery.tamarwood.com&amp;port=8443&amp;secret=eeaa8c7ab2ac862cce13aa9e71e5b95cb2616c646572706174682e6272656e6b746563682e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:51"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="cedarbakes.com">
+      <div class="server">cEdaRbakes.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1110">۱۱۱۰</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=cEdaRbakes.com&amp;port=8443&amp;secret=ee350e698298d5a49e34038094e17cb7be6f616b2e74617276656e6c6f6769632e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=cEdaRbakes.com&amp;port=8443&amp;secret=ee350e698298d5a49e34038094e17cb7be6f616b2e74617276656e6c6f6769632e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:52"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="tamarwood.com">
+      <div class="server">tamaRwoOd.com</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1152">۱۱۵۲</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=tamaRwoOd.com&amp;port=8443&amp;secret=ee350e698298d5a49e34038094e17cb7be616c646572706174682e6272656e6b746563682e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=tamaRwoOd.com&amp;port=8443&amp;secret=ee350e698298d5a49e34038094e17cb7be616c646572706174682e6272656e6b746563682e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:53"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="zzzzzzzzzzzzzzzz.top">
+      <div class="server">zzzzzzzzzzzzzzzz.top</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1194">۱۱۹۴</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=zzzzzzzzzzzzzzzz.top&amp;port=443&amp;secret=ee7a7a7a7a7a7a7a7a32dee75c442b80cb7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a2e746f70" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=zzzzzzzzzzzzzzzz.top&amp;port=443&amp;secret=ee7a7a7a7a7a7a7a7a32dee75c442b80cb7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a2e746f70" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:54"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country=" "
+      data-server="xxxxxxxxxxxxxx.top">
+      <div class="server">xxxxxxxxxxxxxx.top</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1207">۱۲۰۷</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@ProxyMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=xxxxxxxxxxxxxx.top&amp;port=443&amp;secret=ee7878787878787878b66e57cc03438ef678787878787878787878787878782e746f70" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=xxxxxxxxxxxxxx.top&amp;port=443&amp;secret=ee7878787878787878b66e57cc03438ef678787878787878787878787878782e746f70" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:55"
+      data-status="Online"
+      data-type="MTProto"
+      data-country=" "
+      data-server="dvsgs8o.ir.meli-n13.info">
+      <div class="server">dvsgs8o.ir.meli-n13.info</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1224">۱۲۲۴</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=dvsgs8o.ir.meli-n13.info&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=dvsgs8o.ir.meli-n13.info&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:56"
+      data-status="Online"
+      data-type="MTProto Secure"
+      data-country=" "
+      data-server="dhdyyd8o.ir.ir.ir.meli-n12.info">
+      <div class="server">dhdyyd8o.ir.ir.ir.meli-n12.info</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1293">۱۲۹۳</span> ms</span>
+                <span class="badge type-secure type-badge" data-type="MTProto Secure">Secure</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=dhdyyd8o.ir.ir.ir.meli-n12.info&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=dhdyyd8o.ir.ir.ir.meli-n12.info&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:57"
+      data-status="Online"
+      data-type="MTProto"
+      data-country=" "
+      data-server="33o.ir.meli-n13.info">
+      <div class="server">33o.ir.meli-n13.info</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1379">۱۳۷۹</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=33o.ir.meli-n13.info&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=33o.ir.meli-n13.info&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:58"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="finland fi"
+      data-server="5.222.103.106">
+      <div class="server">5.222.103.106</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1379">۱۳۷۹</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇫🇮 Finland</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=5.222.103.106&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=5.222.103.106&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:59"
+      data-status="Online"
+      data-type="MTProto Secure"
+      data-country=" "
+      data-server="22o.ir.ir.ir.meli-n12.info">
+      <div class="server">22o.ir.ir.ir.meli-n12.info</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1455">۱۴۵۵</span> ms</span>
+                <span class="badge type-secure type-badge" data-type="MTProto Secure">Secure</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=22o.ir.ir.ir.meli-n12.info&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=22o.ir.ir.ir.meli-n12.info&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:60"
+      data-status="Online"
+      data-type="MTProto"
+      data-country=" "
+      data-server="c59.ir.meli-n13.info">
+      <div class="server">c59.ir.meli-n13.info</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1468">۱۴۶۸</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=c59.ir.meli-n13.info&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=c59.ir.meli-n13.info&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:61"
+      data-status="Online"
+      data-type="MTProto Secure"
+      data-country="germany de"
+      data-server="138.199.216.233">
+      <div class="server">138.199.216.233</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1468">۱۴۶۸</span> ms</span>
+                <span class="badge type-secure type-badge" data-type="MTProto Secure">Secure</span>
+                <span class="badge country-badge">🇩🇪 Germany</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=138.199.216.233&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=138.199.216.233&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:62"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="finland fi"
+      data-server="5.222.31.147">
+      <div class="server">5.222.31.147</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1468">۱۴۶۸</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇫🇮 Finland</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=5.222.31.147&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=5.222.31.147&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:63"
+      data-status="Online"
+      data-type="MTProto"
+      data-country="finland fi"
+      data-server="5.222.85.156">
+      <div class="server">5.222.85.156</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1468">۱۴۶۸</span> ms</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇫🇮 Finland</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=5.222.85.156&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=5.222.85.156&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:64"
+      data-status="Online"
+      data-type="MTProto Secure"
+      data-country="germany de"
+      data-server="138.199.220.230">
+      <div class="server">138.199.220.230</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1623">۱۶۲۳</span> ms</span>
+                <span class="badge type-secure type-badge" data-type="MTProto Secure">Secure</span>
+                <span class="badge country-badge">🇩🇪 Germany</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=138.199.220.230&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=138.199.220.230&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass" style="--i:65"
+      data-status="Online"
+      data-type="MTProto TLS"
+      data-country="singapore sg"
+      data-server="67.159.52.118">
+      <div class="server">67.159.52.118</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-slow">⚡ <span data-num="1623">۱۶۲۳</span> ms</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+                <span class="badge country-badge">🇸🇬 Singapore</span>
+              </div>
+      <div class="status on"><i></i><span class="status-txt" data-status="Online">آنلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=67.159.52.118&amp;port=443&amp;secret=eea4fe5aa1555a2a037da9a96bb22f1e847777772e676f6f676c652e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=67.159.52.118&amp;port=443&amp;secret=eea4fe5aa1555a2a037da9a96bb22f1e847777772e676f6f676c652e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:66"
+      data-status="Offline"
+      data-type="MTProto Secure"
+      data-country=" "
+      data-server="llh86.ir.ir.ir.meli-n12.info">
+      <div class="server">llh86.ir.ir.ir.meli-n12.info</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-secure type-badge" data-type="MTProto Secure">Secure</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=llh86.ir.ir.ir.meli-n12.info&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=llh86.ir.ir.ir.meli-n12.info&amp;port=8443&amp;secret=dd104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:67"
+      data-status="Offline"
+      data-type="MTProto TLS"
+      data-country="the netherlands nl"
+      data-server="185.19.33.63">
+      <div class="server">185.19.33.63</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+                <span class="badge country-badge">🇳🇱 The Netherlands</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=185.19.33.63&amp;port=443&amp;secret=eed685c28dc6aa2cd989f8c90344159be47777772e6d6963726f736f66742e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=185.19.33.63&amp;port=443&amp;secret=eed685c28dc6aa2cd989f8c90344159be47777772e6d6963726f736f66742e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:68"
+      data-status="Offline"
+      data-type="MTProto"
+      data-country="germany de"
+      data-server="178.105.221.129">
+      <div class="server">178.105.221.129</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇩🇪 Germany</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=178.105.221.129&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=178.105.221.129&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:69"
+      data-status="Offline"
+      data-type="MTProto"
+      data-country="germany de"
+      data-server="178.105.218.155">
+      <div class="server">178.105.218.155</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇩🇪 Germany</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=178.105.218.155&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=178.105.218.155&amp;port=8443&amp;secret=104462821249bd7ac519130220c25d09" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:70"
+      data-status="Offline"
+      data-type="MTProto TLS"
+      data-country="the netherlands nl"
+      data-server="185.19.33.63">
+      <div class="server">185.19.33.63</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8444">۸۴۴۴</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+                <span class="badge country-badge">🇳🇱 The Netherlands</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=185.19.33.63&amp;port=8444&amp;secret=eed573e4a55fa0596921e28bd350efd6177777772e6d6963726f736f66742e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=185.19.33.63&amp;port=8444&amp;secret=eed573e4a55fa0596921e28bd350efd6177777772e6d6963726f736f66742e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:71"
+      data-status="Offline"
+      data-type="MTProto"
+      data-country="finland fi"
+      data-server="5.222.128.31">
+      <div class="server">5.222.128.31</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="47381">۴۷۳۸۱</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇫🇮 Finland</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=5.222.128.31&amp;port=47381&amp;secret=e7efc030e66ba2424ef4a5ab07f15e04" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=5.222.128.31&amp;port=47381&amp;secret=e7efc030e66ba2424ef4a5ab07f15e04" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:72"
+      data-status="Offline"
+      data-type="MTProto TLS"
+      data-country="iran ir"
+      data-server="176.117.107.69">
+      <div class="server">176.117.107.69</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="443">۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=176.117.107.69&amp;port=443&amp;secret=ee5955bbee60d4677e134aeb7616d85b2c7777772e6d6963726f736f66742e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=176.117.107.69&amp;port=443&amp;secret=ee5955bbee60d4677e134aeb7616d85b2c7777772e6d6963726f736f66742e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:73"
+      data-status="Offline"
+      data-type="MTProto TLS"
+      data-country="iran ir"
+      data-server="176.117.107.69">
+      <div class="server">176.117.107.69</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-tls type-badge" data-type="MTProto TLS">TLS</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=176.117.107.69&amp;port=8443&amp;secret=eed2b06b7c63d4a651c7fa4e7ae2fced617777772e6d6963726f736f66742e636f6d" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=176.117.107.69&amp;port=8443&amp;secret=eed2b06b7c63d4a651c7fa4e7ae2fced617777772e6d6963726f736f66742e636f6d" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:74"
+      data-status="Offline"
+      data-type="MTProto"
+      data-country="iran ir"
+      data-server="213.207.241.2">
+      <div class="server">213.207.241.2</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=213.207.241.2&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=213.207.241.2&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+        <article class="card glass off" style="--i:75"
+      data-status="Offline"
+      data-type="MTProto"
+      data-country="iran ir"
+      data-server="213.207.241.14">
+      <div class="server">213.207.241.14</div>
+      <div class="port"><span data-i18n="port">پورت</span> <span data-num="8443">۸۴۴۳</span></div>
+      <div class="badges">
+                <span class="badge lat-off" data-i18n="no_response">بدون پاسخ</span>
+                <span class="badge type-std type-badge" data-type="MTProto">معمولی</span>
+                <span class="badge country-badge">🇮🇷 Iran</span>
+              </div>
+      <div class="status off"><i></i><span class="status-txt" data-status="Offline">آفلاین</span></div>
+      <div class="source"><span data-i18n="source">منبع</span>: <b>@TelMTProto</b></div>
+      <div class="actions">
+        <a class="btn btn-connect" href="tg://proxy?server=213.207.241.14&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="connect">اتصال در تلگرام</a>
+        <button class="btn btn-copy" data-copy="tg://proxy?server=213.207.241.14&amp;port=8443&amp;secret=1603010200010001fc030386e24c3add" data-i18n="copy">کپی لینک</button>
+      </div>
+    </article>
+      </div>
+
+  <div class="empty" id="empty" data-i18n="empty">موردی با این فیلتر پیدا نشد.</div>
+
+  <div class="more-wrap">
+    <div class="counter" id="counter"></div>
+    <button class="btn-more" id="moreBtn" data-i18n="more">۲۰ تای بعدی</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var PAGE = 20;
+  var grid = document.getElementById('grid');
+  var cards = Array.prototype.slice.call(grid.querySelectorAll('.card'));
+  var moreBtn = document.getElementById('moreBtn');
+  var counter = document.getElementById('counter');
+  var empty = document.getElementById('empty');
+  var search = document.getElementById('search');
+  var statusFilter = 'all', typeFilter = 'all', shown = PAGE;
+
+  /* ---------- i18n: fa / en / ar ---------- */
+  var I18N = {
+    fa: {
+      subtitle: 'پروکسی‌های MTProto تلگرام — با بررسی زنده، مرتب‌شده بر اساس پینگ',
+      live: 'زنده — در حال پایش',
+      online: 'آنلاین', total: 'کل پروکسی‌ها', healthy: 'سالم',
+      updated: 'آخرین بررسی:',
+      fastest: 'سریع‌ترین پروکسی',
+      next_scan: 'اسکن بعدی تا', next_scan_na: 'به‌زودی',
+      search_ph: 'جستجو در سرور… (مثال: 149.154)',
+      all: 'همه', offline: 'آفلاین', all_types: 'همه نوع‌ها', standard: 'معمولی',
+      refresh: 'بررسی مجدد',
+      port: 'پورت', source: 'منبع', connect: 'اتصال در تلگرام',
+      copy: 'کپی لینک', copied: 'کپی شد ✓',
+      no_response: 'بدون پاسخ', more: '۲۰ تای بعدی',
+      empty: 'موردی با این فیلتر پیدا نشد.',
+      counter: 'نمایش {a} تا {b} مورد',
+      just_now: 'همین حالا', min_ago: '{n} دقیقه پیش',
+      pct: '٪', locale: 'fa-IR',
+      type: { 'MTProto TLS': 'TLS', 'MTProto Secure': 'Secure', 'MTProto': 'معمولی' },
+      status: { Online: 'آنلاین', Offline: 'آفلاین' }
+    },
+    en: {
+      subtitle: 'Telegram MTProto proxies — live-checked, sorted by ping',
+      live: 'Live — monitoring',
+      online: 'Online', total: 'Total proxies', healthy: 'Healthy',
+      updated: 'Last check:',
+      fastest: 'Fastest proxy',
+      next_scan: 'Next scan in', next_scan_na: 'soon',
+      search_ph: 'Search server… (e.g. 149.154)',
+      all: 'All', offline: 'Offline', all_types: 'All types', standard: 'Standard',
+      refresh: 'Re-check',
+      port: 'Port', source: 'Source', connect: 'Connect in Telegram',
+      copy: 'Copy link', copied: 'Copied ✓',
+      no_response: 'No response', more: 'Next 20',
+      empty: 'No proxies match this filter.',
+      counter: 'Showing {a} of {b}',
+      just_now: 'just now', min_ago: '{n} min ago',
+      pct: '%', locale: 'en-US',
+      type: { 'MTProto TLS': 'TLS', 'MTProto Secure': 'Secure', 'MTProto': 'Standard' },
+      status: { Online: 'Online', Offline: 'Offline' }
+    },
+    ar: {
+      subtitle: 'بروكسيات MTProto لتيليجرام — فحص مباشر مرتبة حسب البينق',
+      live: 'مباشر — قيد المراقبة',
+      online: 'متصل', total: 'إجمالي البروكسيات', healthy: 'سليمة',
+      updated: 'آخر فحص:',
+      fastest: 'أسرع بروكسي',
+      next_scan: 'الفحص التالي خلال', next_scan_na: 'قريباً',
+      search_ph: 'ابحث في الخادم… (مثال: 149.154)',
+      all: 'الكل', offline: 'غير متصل', all_types: 'كل الأنواع', standard: 'عادي',
+      refresh: 'إعادة الفحص',
+      port: 'المنفذ', source: 'المصدر', connect: 'اتصال في تيليجرام',
+      copy: 'نسخ الرابط', copied: 'تم النسخ ✓',
+      no_response: 'بلا استجابة', more: 'التالي ٢٠',
+      empty: 'لا توجد نتائج مطابقة لهذا الفلتر.',
+      counter: 'عرض {a} من {b}',
+      just_now: 'الآن', min_ago: 'منذ {n} دقيقة',
+      pct: '٪', locale: 'ar-EG',
+      type: { 'MTProto TLS': 'TLS', 'MTProto Secure': 'Secure', 'MTProto': 'عادي' },
+      status: { Online: 'متصل', Offline: 'غير متصل' }
+    }
+  };
+
+  var lang = 'fa';
+  try { lang = localStorage.getItem('mtprotolive-lang') || 'fa'; } catch (e) {}
+  if (!I18N[lang]) lang = 'fa';
+  var t = I18N[lang];
+
+  var DIGITS = {
+    fa: '۰۱۲۳۴۵۶۷۸۹',
+    ar: '٠١٢٣٤٥٦٧٨٩',
+    en: '0123456789'
+  };
+  function formatNum(n) {
+    var d = DIGITS[lang] || DIGITS.en;
+    return String(n).replace(/\d/g, function (ch) { return d[+ch]; });
+  }
+
+  function applyLang() {
+    t = I18N[lang];
+    document.documentElement.setAttribute('lang', lang);
+    document.documentElement.setAttribute('dir', lang === 'en' ? 'ltr' : 'rtl');
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n');
+      if (t[k] !== undefined) el.textContent = t[k];
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n-ph');
+      if (t[k] !== undefined) el.setAttribute('placeholder', t[k]);
+    });
+    document.querySelectorAll('[data-num]').forEach(function (el) {
+      var n = parseInt(el.getAttribute('data-num'), 10);
+      el.textContent = formatNum(isNaN(n) ? 0 : n) + (el.hasAttribute('data-pct') ? t.pct : '');
+    });
+    document.querySelectorAll('.type-badge').forEach(function (el) {
+      el.textContent = (t.type && t.type[el.getAttribute('data-type')]) || el.getAttribute('data-type');
+    });
+    document.querySelectorAll('.status-txt').forEach(function (el) {
+      el.textContent = (t.status && t.status[el.getAttribute('data-status')]) || el.getAttribute('data-status');
+    });
+    document.querySelectorAll('#langSwitch button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-lang') === lang);
+    });
+    try { localStorage.setItem('mtprotolive-lang', lang); } catch (e) {}
+    tick();
+    render();
+  }
+
+  document.getElementById('langSwitch').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-lang]');
+    if (!b) return;
+    lang = b.getAttribute('data-lang');
+    applyLang();
+  });
+
+  /* ---------- Dark / light toggle (default: dark) ---------- */
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('mtprotolive-theme', next); } catch (e) {}
+  });
+
+  function fa(n) { return formatNum(n); }
+
+  function visible() {
+    var q = search.value.trim().toLowerCase();
+    return cards.filter(function (c) {
+      if (statusFilter !== 'all' && c.dataset.status !== statusFilter) return false;
+      if (typeFilter !== 'all' && c.dataset.type !== typeFilter) return false;
+      if (q && c.dataset.server.indexOf(q) === -1 && (c.dataset.country || '').indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+
+  function render() {
+    var list = visible();
+    cards.forEach(function (c) { c.style.display = 'none'; });
+    list.slice(0, shown).forEach(function (c) { c.style.display = ''; });
+    empty.style.display = list.length ? 'none' : 'block';
+    counter.textContent = list.length
+      ? t.counter.replace('{a}', fa(Math.min(shown, list.length))).replace('{b}', fa(list.length))
+      : '';
+    moreBtn.style.display = list.length > shown ? '' : 'none';
+  }
+
+  moreBtn.addEventListener('click', function () { shown += PAGE; render(); });
+
+  function bindChips(id, setter) {
+    document.getElementById(id).addEventListener('click', function (e) {
+      var b = e.target.closest('.chip');
+      if (!b) return;
+      this.querySelectorAll('.chip').forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      setter(b.dataset.status || b.dataset.type);
+      shown = PAGE;
+      render();
+    });
+  }
+  bindChips('statusChips', function (v) { statusFilter = v; });
+  bindChips('typeChips', function (v) { typeFilter = v; });
+  search.addEventListener('input', function () { shown = PAGE; render(); });
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copy]');
+    if (!b) return;
+    var link = b.dataset.copy;
+    function done() { b.textContent = t.copied; setTimeout(function () { b.textContent = t.copy; }, 1500); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { fallback(); });
+    } else { fallback(); }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = link; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (err) {}
+      document.body.removeChild(ta);
+    }
+  });
+
+  // Last-scan relative time (Tehran)
+  var tsEl = document.getElementById('updated');
+  var ts = parseInt(tsEl.dataset.ts || '0', 10);
+  function tick() {
+    if (!ts) { tsEl.textContent = '—'; return; }
+    var mins = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
+    var clock = new Date(ts * 1000).toLocaleTimeString(t.locale, { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' });
+    var ago = mins < 1 ? t.just_now : t.min_ago.replace('{n}', formatNum(mins));
+    tsEl.textContent = clock + ' (' + ago + ')';
+  }
+  tick();
+  setInterval(tick, 60000);
+
+  // Countdown to the next 15-minute scan + auto-reload when it arrives
+  var nextScanEl = document.getElementById('nextScan');
+  var SCAN_EVERY = 15 * 60;
+  var nextScanTs = 0;
+  if (ts) {
+    nextScanTs = ts + SCAN_EVERY;
+    var now0 = Math.floor(Date.now() / 1000);
+    while (nextScanTs <= now0) nextScanTs += SCAN_EVERY;
+  }
+  function tickScan() {
+    if (!ts || !nextScanTs) { nextScanEl.textContent = '—'; return; }
+    var remain = nextScanTs - Math.floor(Date.now() / 1000);
+    if (remain <= 0) {
+      nextScanEl.textContent = t.next_scan_na;
+      location.reload();
+      return;
+    }
+    var mm = Math.floor(remain / 60);
+    var ss = remain % 60;
+    nextScanEl.textContent = formatNum(mm) + ':' + formatNum(ss < 10 ? '0' + ss : ss);
+  }
+  tickScan();
+  setInterval(tickScan, 1000);
+
+  applyLang();
+})();
+</script>
+</body>
+</html>
